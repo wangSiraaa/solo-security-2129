@@ -33,6 +33,29 @@ from .privacy import (
 from .ledger import Ledger
 from .publisher import Publisher, PublishOutcome
 from .booking import BookingDesk
+from .review import ReviewDesk, ReviewPacket, PageVersion, PageLicense, CoHoldVerdict
+from .printshop import (
+    PrintShop,
+    Workstation,
+    PaperLot,
+    Plate,
+    PrintedLeaf,
+    Foldout,
+    LooseLeafService,
+    WholePlateService,
+    ProductionError,
+)
+from .cabinet import LoanCabinet, LoanRecord, LoanApplication
+from .foldout import (
+    build_world,
+    mail_correction,
+    provide_new_manuscript,
+    run_foldout_demo,
+    run_whole_plate_counterfactual,
+    run_cohold_block_demo,
+    run_unsupported_size_case,
+    run_unmailed_correction_case,
+)
 from .scenarios import (
     sample_week1,
     sample_week2,
@@ -63,6 +86,31 @@ __all__ = [
     "Publisher",
     "PublishOutcome",
     "BookingDesk",
+    "ReviewDesk",
+    "ReviewPacket",
+    "PageVersion",
+    "PageLicense",
+    "CoHoldVerdict",
+    "PrintShop",
+    "Workstation",
+    "PaperLot",
+    "Plate",
+    "PrintedLeaf",
+    "Foldout",
+    "LooseLeafService",
+    "WholePlateService",
+    "ProductionError",
+    "LoanCabinet",
+    "LoanRecord",
+    "LoanApplication",
+    "build_world",
+    "mail_correction",
+    "provide_new_manuscript",
+    "run_foldout_demo",
+    "run_whole_plate_counterfactual",
+    "run_cohold_block_demo",
+    "run_unsupported_size_case",
+    "run_unmailed_correction_case",
     "sample_week1",
     "sample_week2",
     "replay_week1",

@@ -40,6 +40,13 @@ import sys
 from typing import List, Optional
 
 from .model import BookingError, PrivacyError, WeekConfig
+from .foldout import (
+    run_cohold_block_demo,
+    run_foldout_demo,
+    run_unmailed_correction_case,
+    run_unsupported_size_case,
+    run_whole_plate_counterfactual,
+)
 from .scenarios import (
     replay_week1,
     replay_week2,
@@ -171,6 +178,21 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_foldout_demo(args: argparse.Namespace) -> int:
+    runners = {
+        "main": run_foldout_demo,
+        "whole-plate": run_whole_plate_counterfactual,
+        "cohold": run_cohold_block_demo,
+        "size": run_unsupported_size_case,
+        "unmailed": run_unmailed_correction_case,
+    }
+    if args.case == "all":
+        print("\n\n".join(fn().render() for fn in runners.values()))
+        return 0
+    print(runners[args.case]().render())
+    return 0
+
+
 # -- parser ----------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
@@ -219,6 +241,17 @@ def build_parser() -> argparse.ArgumentParser:
     dem = sub.add_parser("demo", help="run every worked scenario from the brief")
     dem.set_defaults(func=cmd_demo)
 
+    fold = sub.add_parser(
+        "foldout-demo",
+        help="run the statistic-foldout loan story (review/print/cabinet)",
+    )
+    fold.add_argument(
+        "--case",
+        choices=["all", "main", "whole-plate", "cohold", "size", "unmailed"],
+        default="all",
+    )
+    fold.set_defaults(func=cmd_foldout_demo)
+
     return p
 
 
@@ -230,7 +263,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (PrivacyError, BookingError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

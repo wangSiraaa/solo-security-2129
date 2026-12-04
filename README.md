@@ -41,6 +41,76 @@ the same value across *all* admissible assignments.
 
 ---
 
+## The foldout loan extension (统计折页外借)
+
+The same privacy engine drives a physical print/loan flow.  Three desks sit
+on top of the append-only ledger:
+
+* **审版席 `review.py` (`ReviewDesk`)** signs out which page *versions* may be
+  printed.  It runs two independent checks:
+  * *licence* — a page is usable only while backed by a real document in the
+    ledger (周报 / 已寄出的纸报 / 更正).  A correction retires an old version
+    only once it has actually been **mailed and appended**; a draft
+    correction that never leaves the building changes nothing.  The old
+    receipt itself stays in the ledger (append-only); only the printing
+    licence ends.
+  * *co-hold safety* — every constraint printed on the pages a visitor may
+    hold together is pooled and run through the same enumeration.  Two pages
+    that are each legal alone can still force a unique answer when combined
+    (`run_cohold_block_demo`: 北翼 exact + 整层 exact derives 丙=0), and that
+    combination is refused even though every constituent page is licensed.
+  Signed verdicts are immutable `ReviewPacket` history; after a correction a
+  *new* packet is signed and the cabinet treats the old one as stale.
+* **印制席 `printshop.py` (`PrintShop`)** tracks only physical facts: paper
+  lots (纸型/页幅), plates (印版), printed leaves (内叶), imposed foldouts
+  (拼版成品), a slot clock and the page sizes the workstation supports.  All
+  state changes append to a journal; withdrawal moves leaves to
+  `quarantined` and plates to `retired` — nothing is deleted, so the
+  isolated cabinet always shows what was withdrawn and why.
+* **外借柜 `cabinet.py` (`LoanCabinet`)** is the last gate.  A release
+  requires a real imposed/available object, the *current* approved packet for
+  exactly the object's page versions, and a workstation that supports every
+  leaf's size.  Every application is recorded: releases carry an expandable
+  basis chain (leaf → plate → paper lot → ledger receipt); refusals carry a
+  stable reason code and leave stock untouched.  A wall status alone can
+  never close a ticket.
+
+### Two fulfilment services (one is selected)
+
+`LooseLeafService` (内叶分别更换, selected in the story)
+: one plate per page; a corrected inner page needs a **single-page proof (1
+slot)** and revocation quarantines only that page's leaves — the other pages
+keep supplying the cabinet.
+
+`WholePlateService` (整版备货, counterfactual)
+: one edition plate for the foldout; any content change forces a **full
+re-proof (2 slots)** and one inner page losing its licence retires the whole
+edition, isolating the still-compliant pages' stock too.
+`run_whole_plate_counterfactual` shows that with one slot left before slot 8
+this service cannot re-proof, so both 甲's foldout and 乙's B page stay
+待印 — which is why the loose-leaf service is the one actually adopted.
+
+### The slot-7..8 story (`run_foldout_demo`)
+
+At the start of slot 7 (one slot left before slot 8) a really-mailed
+correction retires A's old version while B stays usable.  The loose-leaf
+service quarantines the two old A leaves (B stock untouched), proofs the
+compliant A-v2 manuscript in the single remaining slot, imposes a foldout of
+A-v2+B-v1, and the cabinet releases it to 甲 against the new approved packet;
+乙 takes a B leaf alone.  丙's earlier legal booklet contains no corrected
+page and still resolves on its original receipt (borrower-held leaves are not
+isolated).  The slot-6 packet is refused as stale.  `ScenarioResult.data`
+records, per ticket, what was actually taken, what remains 待印, and which
+old stock truly stopped issue / was isolated.
+
+Other acceptance views: `run_unsupported_size_case` restores the exact same
+review basis and swaps only the paper size to one the workstation cannot
+handle — the privacy licences still pass but no object can leave until the
+supported size is restored; `run_unmailed_correction_case` proves a
+never-mailed correction retracts nothing.
+
+---
+
 ## Public information is append-only
 
 `Ledger` has **no** delete / remove / retract / replace / clear. A mailed
@@ -165,6 +235,10 @@ python3 -m privacy_desk.cli audit --session sess.json
 
 # replay every worked scenario from the brief
 python3 -m privacy_desk.cli demo
+
+# review desk -> print shop -> loan cabinet foldout story
+python3 -m privacy_desk.cli foldout-demo --case all
+#   cases: main | whole-plate | cohold | size | unmailed
 ```
 
 `spec.json` shape:
@@ -195,10 +269,15 @@ privacy_desk/
   ledger.py      append-only public receipts + audit notes
   publisher.py   publishing desk (arrival + pre-agreed policies)
   booking.py     repair booking desk (exact receipts only, reschedule)
+  review.py      review desk: page licences + co-hold safety packets (审版席)
+  printshop.py   paper/plates/leaves/foldouts + two fulfilment services (印制席)
+  cabinet.py     evidence-gated loan cabinet, append-only loan records (外借柜)
+  foldout.py     the slot-7..8 foldout loan story and its counterfactuals
   session.py     persistent reviewer/worker hand-off (JSON)
   scenarios.py   every worked replay from the brief
   cli.py         command-line peer
 tests/           unit + property tests
+examples/        end-to-end walk-throughs (no mocks)
 run_tests.py     stdlib test runner (no pytest needed here)
 ```
 
